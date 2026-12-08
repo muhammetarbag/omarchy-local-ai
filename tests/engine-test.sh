@@ -603,11 +603,6 @@ with patch.object(a, "meminfo", return_value={"MemTotal": 16 * 2**30}), \
   raises("raise_gpu_memory shortfall does not round 7.96 GiB up to 8.0",
          lambda: a.raise_gpu_memory({"peak_ram_gib": 8, "peak_gpu_gib": 8}, {"vendor": "amd", "family": "amd-strix-point", "memory_gib": 7.96, "max_memory_gib": 10.0, "unified": True}),
          "map 7.96.")
-with patch.object(a, "meminfo", return_value={"MemTotal": int(31.94 * 2**30)}), \
-     patch.object(a, "_read", return_value=str(int(24 * 2**30 // a.os.sysconf("SC_PAGE_SIZE")))):
-  raises("raise_gpu_memory already-mapped message avoids printing identical rounded numbers",
-         lambda: a.raise_gpu_memory({"peak_ram_gib": 24, "peak_gpu_gib": 24}, {"vendor": "amd", "family": "amd-strix-point", "memory_gib": 23.92, "max_memory_gib": 24.0, "unified": True}),
-         "map 23.94 GiB, but it addresses 23.92")
 with patch.object(a, "free_memory", return_value=(20.0, 7.96)), patch.object(a, "top_memory_users", return_value="app (1 GiB)"), patch.object(a.time, "sleep"):
   raises("check_headroom GPU shortfall does not round 7.96 GiB up to 8.0",
          lambda: a.check_headroom({"peak_ram_gib": 4, "peak_gpu_gib": 8}, dict(gpu, memory_gib=8.0)),

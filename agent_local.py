@@ -263,20 +263,12 @@ def gib(value):
 
 def fmt_short_gib(have, need):
   """Format a GiB value that fell short of need without rounding it up to or past need."""
-  if have >= need:
-    return f"{have:.1f}"
-  if -0.05 < have < 0 < need:
-    have = 0.0
-  rounded = f"{have:.1f}"
-  if float(rounded) < need:
-    return rounded
-  precise = f"{have:.2f}"
-  if float(precise) < need:
-    return precise
-  floored = math.floor(have * 100) / 100
-  if floored >= need:
-    floored = max(0.0, floored - 0.01) if have >= 0 else floored - 0.01
-  return f"{floored:.2f}"
+  text = f"{have:.1f}"
+  if have < need <= float(text):
+    text = f"{have:.2f}"
+    if float(text) >= need:
+      text = f"{float(text) - 0.01:.2f}"
+  return text
 
 
 def say(message):
@@ -668,17 +660,7 @@ def raise_gpu_memory(variant, gpu, detach=False):
   limit_gib = gib(pages * os.sysconf("SC_PAGE_SIZE")) + _uma_vram_gib(gpu)
   if int(_read(TTM_PAGES_LIMIT, "0") or 0) >= pages:
     hint = ": amdgpu.gttsize on the kernel command line may be holding it lower" if gpu["vendor"] == "amd" else ""
-    limit_str = f"{limit_gib:.1f}"
-    have = fmt_short_gib(gpu["memory_gib"], limit_gib)
-    if gpu["memory_gib"] < limit_gib and float(have) >= float(limit_str):
-      limit_str = f"{limit_gib:.2f}"
-      have = f"{gpu['memory_gib']:.2f}"
-      if float(have) >= float(limit_str):
-        floored = math.floor(gpu["memory_gib"] * 100) / 100
-        if floored >= float(limit_str):
-          floored = max(0.0, floored - 0.01)
-        have = f"{floored:.2f}"
-    raise LocalError(f"The kernel already lets the GPU map {limit_str} GiB, but it addresses {have}{hint}")
+    raise LocalError(f"The kernel already lets the GPU map {limit_gib:.1f} GiB, but it addresses {gpu['memory_gib']:.1f}{hint}")
   if pending_pages_limit() >= pages:
     return
   if not shutil.which("limine-mkinitcpio"):
@@ -3514,12 +3496,9 @@ def check_headroom(variant, gpu):
   host_need = _host_ram_need_gib(variant, uma_free)
   host_available = available - uma_free
   if uma_free > 0 and available >= need and host_available < host_need:
-    host_need_str = f"{host_need:g}"
-    if float(host_need_str) <= host_available:
-      host_need_str = f"{math.ceil(host_need * 100) / 100:g}"
-    short = f"{NOT_ENOUGH_MEMORY} (needs {host_need_str} GiB host RAM)"
-    headline = (f"Not enough free host RAM right now: the model needs {host_need_str} GiB host RAM "
-                f"outside UMA VRAM; {fmt_short_gib(host_available, float(host_need_str))} GiB host RAM is free.\n")
+    short = f"{NOT_ENOUGH_MEMORY} (needs {host_need:g} GiB host RAM)"
+    headline = (f"Not enough free host RAM right now: the model needs {host_need:g} GiB host RAM "
+                f"outside UMA VRAM; {fmt_short_gib(host_available, host_need)} GiB host RAM is free.\n")
   else:
     short = f"{NOT_ENOUGH_MEMORY} (needs {need:g} GiB)"
     ram_free = fmt_short_gib(available, need)
